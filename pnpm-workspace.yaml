@@ -1,21 +1,11 @@
-# Copied Sites are standalone projects and cannot inherit the monorepo policy.
+# 새로 올라온 패키지는 7일이 지난 뒤에만 설치합니다(공급망 보호).
 minimumReleaseAge: 10080
 minimumReleaseAgeIgnoreMissingTime: false
-trustLockfile: false
 strictDepBuilds: true
 allowBuilds:
   esbuild: true
   fsevents: true
   sharp: true
-  unrs-resolver: true
   workerd: true
-storeDir: ${SITES_PNPM_SHARED_STORE:-.sites-runtime/pnpm-store}
-cacheDir: ${SITES_PNPM_SHARED_STORE:-.sites-runtime/pnpm-store}/policy-cache
-enableGlobalVirtualStore: false
-# A later project-only session must not mutate a shared-store inode through node_modules.
-packageImportMethod: clone-or-copy
-# The explicit installer owns dependency setup, including restored workspaces.
-verifyDepsBeforeRun: false
-optimisticRepeatInstall: false
 overrides:
   miniflare>sharp: 0.35.4

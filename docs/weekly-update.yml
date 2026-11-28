@@ -1,0 +1,25 @@
+# 매주 추첨 뒤 당첨 기록을 저장소에 반영하면 Cloudflare 가 자동으로 다시 만듭니다.
+# 사용하려면 이 파일을 .github/workflows/weekly-update.yml 로 옮겨 올립니다.
+name: weekly-draw-update
+on:
+  schedule:
+    - cron: '30 13 * * 6'   # 토요일 22:30 (한국시간)
+    - cron: '0 1 * * 0'     # 일요일 10:00 (재확인)
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/update-draws.mjs
+      - run: |
+          if git diff --quiet data/draws.json; then exit 0; fi
+          git config user.name "lotto-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "당첨 기록 갱신" data/draws.json
+          git push
