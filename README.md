@@ -31,6 +31,7 @@ npm run preview      # http://127.0.0.1:8787 (내 PC 전용 저장소)
 
 - `/api/draws?after=회차` : 새 회차 조회 (10분 간격으로 외부 확인)
 - `/api/box` : 보관 코드 백업 (하루 전체 500회, 코드당 300게임)
+- `/api/picks`, `/api/results` : 익명 적중 현황 (20:00 마감 전 저장분, 하루 5,000게임)
 - `/api/ad-config` : 광고 설정
 
 광고 설정은 [ADVERTISING.md](ADVERTISING.md) 참고.

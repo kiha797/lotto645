@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import type { Evidence } from '../lib/popularity';
-import { expectedRound, mergeDraws, type Draw, type Ticket } from '../lib/lotto';
+import { mergeDraws, salesRound, type Draw, type Ticket } from '../lib/lotto';
 
 /** 화면을 미리 만들 때 함께 담는 자료. 서버와 브라우저가 같은 값으로 시작합니다. */
 export type PageData = { draws: Draw[]; popularity: number[]; evidence: Evidence | null; builtAt: string };
@@ -86,6 +86,16 @@ export function saveTickets(rows: number[][], round: number, method: string) {
     .map(numbers => ({ id: crypto.randomUUID(), numbers, round, created, method }));
   if (current.length + fresh.length > MAX_TICKETS) return -1;
   try { writeBox([...fresh, ...current]); } catch { return -1; }
+  sendPicks(round, fresh.map(t => t.numbers));
   return fresh.length;
 }
-export const nextRound = () => expectedRound();
+/** 방문자가 익명 집계를 끈 경우에만 이 값이 'no' 입니다. */
+export const SHARE_KEY = 'lotto-share-picks';
+/** 판매 중인 회차에 저장한 번호만, 번호와 회차만 보냅니다. 실패해도 기기 저장에는 영향이 없습니다. */
+function sendPicks(round: number, games: number[][]) {
+  if (localStorage.getItem(SHARE_KEY) === 'no' || round !== salesRound()) return;
+  for (let i = 0; i < games.length; i += 10) {
+    fetch('/api/picks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ round, games: games.slice(i, i + 10) }), keepalive: true })
+      .then(r => { if (r.ok) window.dispatchEvent(new Event('lotto-picks-sent')); }).catch(() => {});
+  }
+}

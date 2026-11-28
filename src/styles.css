@@ -233,6 +233,17 @@ th { font-size: 12px; color: var(--muted); font-weight: 650; }
 .page-title { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; flex-wrap: wrap; padding-block: 6px; }
 .page-title p { color: var(--muted); font-size: 15px; margin-top: 4px; }
 
+/* 내 결과 알림 · 적중 현황 */
+.my-result { display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 18px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.my-result.win { background: var(--accent-soft); border-color: var(--accent); }
+.my-result > svg { flex: none; color: var(--accent); }
+.my-result p { flex: 1; min-width: 0; }
+.my-result b { display: block; font-size: 15px; }
+.my-result span { font-size: 13px; color: var(--muted); }
+.site-results { scroll-margin-top: 80px; }
+.site-results th, .site-results td { text-align: right; white-space: nowrap; padding-inline: 6px; }
+.site-results th:first-child, .site-results td:first-child { text-align: left; }
+
 /* 당첨 확인 */
 .narrow > .seg { justify-self: center; }
 .narrow > section.card:not(.prose) { display: grid; gap: 16px; }
@@ -346,6 +357,11 @@ th { font-size: 12px; color: var(--muted); font-weight: 650; }
   .round-group .results .icon:nth-of-type(1) { grid-area: copy; }
   .round-group .results .icon:nth-of-type(2) { grid-area: del; }
   .next { gap: 10px; }
+  .latest .balls { flex-wrap: nowrap; gap: clamp(3px, 1.1vw, 6px); }
+  .latest .ball { width: clamp(30px, 8.5vw, 46px); height: clamp(30px, 8.5vw, 46px); font-size: clamp(13px, 3.7vw, 17px); }
+  .my-result { gap: 8px; padding: 10px 6px 10px 14px; }
+  .my-result > svg, .my-result .btn svg { display: none; }
+  .my-result .btn { min-height: 36px; padding: 6px 12px; }
   .countdown div { padding: 6px 4px; }
   .countdown b { font-size: 22px; }
   .next .btn { display: none; }

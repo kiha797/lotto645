@@ -96,6 +96,13 @@ test('애드센스 코드는 광고 영역이 있는 페이지에만 있다', ()
   }
 });
 
+test('판매 마감 20:00 이후 저장은 다음 회차', () => {
+  assert.equal(s.lotto.salesRound(new Date('2026-11-28T19:59:59+09:00')), 1252);
+  assert.equal(s.lotto.salesRound(new Date('2026-11-28T20:00:00+09:00')), 1253);
+  assert.equal(s.lotto.salesRound(new Date('2026-11-28T20:46:00+09:00')), 1253);
+  assert.equal(s.lotto.salesRound(new Date('2026-11-22T10:00:00+09:00')), 1252);
+});
+
 test('몰리는 조합 판정', () => {
   assert.ok(s.lotto.crowdedReasons([1, 2, 3, 4, 5, 6]).length);
   assert.ok(s.lotto.crowdedReasons([5, 12, 19, 26, 33, 40]).includes('같은 간격 반복'));

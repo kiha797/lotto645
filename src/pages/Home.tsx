@@ -3,11 +3,12 @@ import { Bookmark, Check, ChevronRight, Copy, RotateCcw, Share2, SlidersHorizont
 import { matchesRules, metrics, patternFrequency, patternHistory, TOTAL, type PatternKey } from '../../lib/analysis';
 import { NO_CONDITIONS, pickConditions, presetFor, readConditions, sameConditions, toRules, type Conditions, type Filters } from '../../lib/presets';
 import { coverageDisjoint, coverageRandom } from '../../lib/coverage';
-import { drawDate, expectedRound, generate, odd, stats, sum, type Draw } from '../../lib/lotto';
+import { drawDate, expectedRound, generate, odd, salesRound, stats, sum, type Draw } from '../../lib/lotto';
 import { comboIndex, crowdLabel } from '../../lib/popularity';
 import { sameTicket, saveTickets, useBox, useData, useDraws, useNow } from '../data';
 import { AdSlot } from '../components/ads';
 import { PageReading } from '../components/content';
+import { MyResultBanner, SiteResults } from '../components/results';
 import { Ball, Balls, copyText, NumberGrid, Segmented, Switch, toast } from '../components/ui';
 
 export const METHODS: [string, string, string][] = [
@@ -184,7 +185,7 @@ export function Home() {
       if (rows.length === count) break;
     }
     if (!rows.length) return toast('조건에 맞는 조합이 없습니다. 조건을 줄여주세요.');
-    setResult({ rows, round: expectedRound(), method, label: METHODS.find(m => m[0] === method)![1], previous: draws[0].numbers,
+    setResult({ rows, round: salesRound(), method, label: METHODS.find(m => m[0] === method)![1], previous: draws[0].numbers,
       overlap, stamp: Date.now() });
     if (rows.length < count) toast(`조건에 맞는 ${rows.length}게임만 만들었습니다.`);
     else if (!quiet && tries[0] === 0 && overlap !== 0) toast('번호를 완전히 안 겹치게 할 수 없어 일부 겹침을 허용했습니다.');
@@ -217,6 +218,7 @@ export function Home() {
 
   return <>
     <h1 className="sr-only">로또 6/45 번호 추천과 당첨 확인</h1>
+    <MyResultBanner />
     <div className="hero"><LatestCard draw={draws[0]} /><NextCard /></div>
     {status === 'offline' && <p className="notice">최신 결과 연결이 지연되어 {draws[0].round}회까지의 자료를 표시합니다.</p>}
     <div className="main-grid">
@@ -286,6 +288,7 @@ export function Home() {
         <AdSlot placement="sidebar" />
       </aside>
     </div>
+    <SiteResults />
     <AdSlot />
     <PageReading view="home" />
   </>;

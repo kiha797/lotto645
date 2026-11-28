@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Camera, ChevronLeft, ChevronRight, ClipboardPaste, X } from 'lucide-react';
-import { expectedRound, rank, type Draw } from '../../lib/lotto';
+import { rank, salesRound, type Draw } from '../../lib/lotto';
 import { parseTicketQr } from '../../lib/qr';
 import { saveTickets, useBox, useDraws } from '../data';
 import { AdSlot } from '../components/ads';
@@ -128,7 +128,7 @@ export function Check() {
         }} />
         {picked.length === 6 && (draw ? <ResultList games={[picked]} draw={draw} />
           : <p className="notice">{!full && status === 'loading' ? '당첨 기록을 불러오는 중입니다.' : current > latest ? '아직 반영되지 않은 회차입니다.' : `${current}회 기록을 확인할 수 없습니다.`}</p>)}
-        <button type="button" className="btn wide" disabled={picked.length !== 6} onClick={() => { const n = saveTickets([picked], expectedRound(), '직접 입력'); toast(n > 0 ? `${expectedRound()}회용으로 저장했습니다.` : n === 0 ? '이미 저장한 번호입니다.' : '보관함이 가득 찼습니다.'); }}>이 번호를 {expectedRound()}회용으로 저장</button>
+        <button type="button" className="btn wide" disabled={picked.length !== 6} onClick={() => { const n = saveTickets([picked], salesRound(), '직접 입력'); toast(n > 0 ? `${salesRound()}회용으로 저장했습니다.` : n === 0 ? '이미 저장한 번호입니다.' : '보관함이 가득 찼습니다.'); }}>이 번호를 {salesRound()}회용으로 저장</button>
       </section>}
       {tab === 'box' && <section className="card">
         {!checked.length ? <p className="empty">결과가 발표된 저장 번호가 없습니다. <a href="/saved">보관함 보기</a></p>

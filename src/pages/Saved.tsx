@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Bookmark, CloudDownload, CloudUpload, Copy, Download, Trash2 } from 'lucide-react';
 import { rank, type Ticket } from '../../lib/lotto';
 import { MAX_TICKETS, readBox, useBox, useDraws, writeBox } from '../data';
+import { ShareSwitch } from '../components/results';
 import { Balls, copyText, PageTitle, Segmented, toast } from '../components/ui';
 import { prizeText } from './Check';
 
@@ -104,7 +105,7 @@ export function Saved() {
             </li>; })}</ol>
           </section>; })}
       </div>
-      <aside className="side"><Backup /></aside>
+      <aside className="side"><Backup /><ShareSwitch /></aside>
     </div>
   </>;
 }

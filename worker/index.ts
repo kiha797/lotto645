@@ -3,14 +3,16 @@
  * 이 Worker는 /api/* 요청만 처리합니다. 저장소는 D1 lotto645-db 입니다.
  */
 import type { D1Database, Fetcher } from '@cloudflare/workers-types';
-import { expectedRound, validDraw, validNumbers, mergeDraws, type Draw, type Ticket } from '../lib/lotto';
+import { expectedRound, salesRound, validDraw, validNumbers, mergeDraws, type Draw, type Ticket } from '../lib/lotto';
 
 type Env = {
   DB: D1Database; ASSETS: Fetcher;
   ADSENSE_CLIENT_ID?: string; ADSENSE_SLOT_SIDEBAR?: string; ADSENSE_SLOT_CONTENT?: string; ADSENSE_ENABLED?: string;
 };
 
-export const LIMITS = { dailyWrites: 500, tickets: 300, bodyBytes: 60_000, retryMs: 10 * 60_000, keepDraws: 60 };
+export const LIMITS = { dailyWrites: 500, tickets: 300, bodyBytes: 60_000, retryMs: 10 * 60_000, keepDraws: 60, dailyPicks: 5000, gamesPerPick: 10 };
+/** 적중 현황 집계를 시작한 회차 */
+const FIRST_PICK_ROUND = 1252;
 
 const json = (body: unknown, status = 200, cache = 'no-store') =>
   Response.json(body, { status, headers: { 'Cache-Control': cache, 'X-Content-Type-Options': 'nosniff' } });
@@ -21,6 +23,8 @@ function ensureSchema(db: D1Database) {
   ready ??= db.batch([
     db.prepare('CREATE TABLE IF NOT EXISTS app_cache (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL, updated INTEGER NOT NULL)'),
     db.prepare('CREATE TABLE IF NOT EXISTS boxes (code_hash TEXT PRIMARY KEY NOT NULL, data TEXT NOT NULL, updated INTEGER NOT NULL)'),
+    // 익명 집계용. 보낸 사람을 알 수 있는 값은 저장하지 않으며, 같은 회차의 같은 번호는 한 줄입니다.
+    db.prepare('CREATE TABLE IF NOT EXISTS picks (round INTEGER NOT NULL, a INTEGER NOT NULL, b INTEGER NOT NULL, c INTEGER NOT NULL, d INTEGER NOT NULL, e INTEGER NOT NULL, f INTEGER NOT NULL, created INTEGER NOT NULL, PRIMARY KEY (round,a,b,c,d,e,f)) WITHOUT ROWID'),
   ]).catch(e => { ready = undefined; throw e; });
   return ready;
 }
@@ -67,11 +71,8 @@ async function fetchNewDraws(after: number, completed: number) {
   return found;
 }
 
-async function draws(request: Request, env: Env) {
-  const after = Number(new URL(request.url).searchParams.get('after'));
-  const completed = expectedRound() - 1;
-  if (!Number.isInteger(after) || after < 1 || after > completed + 1) return json({ error: 'after 값이 올바르지 않습니다.' }, 400);
-
+/** 저장해 둔 당첨번호를 읽고, 필요하면 10분 간격으로 새로 받아 저장합니다. */
+async function loadDraws(env: Env, after: number, completed: number) {
   let cache: DrawCache = { draws: [], checkedAt: 0 };
   let dbOk = true;
   try {
@@ -95,6 +96,14 @@ async function draws(request: Request, env: Env) {
       } catch (e) { console.error('draw cache write', e); }
     }
   }
+  return cache;
+}
+
+async function draws(request: Request, env: Env) {
+  const after = Number(new URL(request.url).searchParams.get('after'));
+  const completed = expectedRound() - 1;
+  if (!Number.isInteger(after) || after < 1 || after > completed + 1) return json({ error: 'after 값이 올바르지 않습니다.' }, 400);
+  const cache = await loadDraws(env, after, completed);
   const newer = cache.draws.filter(d => d.round > after);
   const latest = Math.max(after, newer[0]?.round ?? 0);
   return json({ draws: newer, latest, stale: latest < completed, checkedAt: cache.checkedAt || null }, 200, 'public, max-age=60');
@@ -161,6 +170,93 @@ async function box(request: Request, env: Env) {
   }
 }
 
+/* ---------- 익명 적중 현황 ---------- */
+const sameOrigin = (request: Request) => {
+  const origin = request.headers.get('origin');
+  return !origin || origin === new URL(request.url).origin;
+};
+const upsertAdd = 'INSERT INTO app_cache (key,value,updated) VALUES (?1,?2,?3) ON CONFLICT(key) DO UPDATE SET value=CAST(value AS INTEGER)+?2, updated=?3';
+
+async function picks(request: Request, env: Env) {
+  if (!sameOrigin(request)) return json({ error: '허용되지 않은 요청입니다.' }, 403);
+  const text = await request.text();
+  if (text.length > 2000) return json({ error: '요청이 너무 큽니다.' }, 413);
+  let body: { round?: unknown; games?: unknown };
+  try { body = JSON.parse(text); } catch { return json({ error: '요청 형식이 올바르지 않습니다.' }, 400); }
+  const games = body?.games;
+  if (!Array.isArray(games) || !games.length || games.length > LIMITS.gamesPerPick || !games.every(validNumbers)) return json({ error: '번호 형식을 확인해주세요.' }, 400);
+  // 서버 시각 기준으로 판매 중인 회차만 받습니다. 마감·추첨 뒤에는 넣을 수 없습니다.
+  const now = new Date();
+  const round = salesRound(now);
+  if (body.round !== round) return json({ error: '판매가 마감된 회차입니다.', round }, 409);
+  try {
+    await ensureSchema(env.DB);
+    const day = `picks:${now.toISOString().slice(0, 10)}`;
+    const slot = await env.DB.prepare('INSERT INTO app_cache (key,value,updated) VALUES (?1,?2,?3) ON CONFLICT(key) DO UPDATE SET value=CAST(value AS INTEGER)+?2, updated=?3 WHERE CAST(value AS INTEGER)+?2 <= ?4 RETURNING value')
+      .bind(day, games.length, now.getTime(), LIMITS.dailyPicks).first();
+    if (!slot) return json({ error: '오늘 집계 접수량이 모두 찼습니다.' }, 429);
+    const values = games.map(() => '(?,?,?,?,?,?,?,?)').join(',');
+    const params = (games as number[][]).flatMap(g => [round, ...[...g].sort((a, b) => a - b), now.getTime()]);
+    const inserted = (await env.DB.prepare(`INSERT OR IGNORE INTO picks (round,a,b,c,d,e,f,created) VALUES ${values}`).bind(...params).run()).meta.changes ?? 0;
+    if (inserted) await env.DB.prepare(upsertAdd).bind(`count:${round}`, inserted, now.getTime()).run();
+    return json({ ok: true, round, added: inserted });
+  } catch (e) {
+    console.error('picks', e);
+    return json({ error: '집계 서버에 연결하지 못했습니다.' }, 503);
+  }
+}
+
+type RoundResult = { round: number; total: number; ranks: number[] };
+
+/** 일치 개수 계산은 DB 안에서 한 번에 끝내고, 결과는 저장해 다시 계산하지 않습니다. */
+async function scoreRound(db: D1Database, draw: Draw): Promise<RoundResult> {
+  const inDraw = (col: string) => `(${col} IN (?1,?2,?3,?4,?5,?6))`;
+  const { results } = await db.prepare(`SELECT hits, bonus, COUNT(*) AS n FROM (SELECT ${['a', 'b', 'c', 'd', 'e', 'f'].map(inDraw).join('+')} AS hits, (?7 IN (a,b,c,d,e,f)) AS bonus FROM picks WHERE round = ?8) GROUP BY hits, bonus`)
+    .bind(...draw.numbers, draw.bonus, draw.round).all<{ hits: number; bonus: number; n: number }>();
+  const ranks = [0, 0, 0, 0, 0];
+  let total = 0;
+  for (const r of results) {
+    total += r.n;
+    const place = r.hits === 6 ? 1 : r.hits === 5 && r.bonus ? 2 : r.hits === 5 ? 3 : r.hits === 4 ? 4 : r.hits === 3 ? 5 : 0;
+    if (place) ranks[place - 1] += r.n;
+  }
+  return { round: draw.round, total, ranks };
+}
+
+async function results(env: Env) {
+  const completed = expectedRound() - 1;
+  const open = salesRound();
+  const past: number[] = [];
+  // 판매 마감 후 추첨 전인 회차(open - 1 > completed)도 포함합니다.
+  for (let r = open - 1; r >= FIRST_PICK_ROUND && past.length < 8; r--) past.push(r);
+  try {
+    await ensureSchema(env.DB);
+    const keys = [`count:${open}`, ...past.flatMap(r => [`count:${r}`, `result:${r}`])];
+    const { results: rows } = await env.DB.prepare(`SELECT key, value FROM app_cache WHERE key IN (${keys.map(() => '?').join(',')})`).bind(...keys).all<{ key: string; value: string }>();
+    const saved = new Map(rows.map(r => [r.key, r.value]));
+    const done: RoundResult[] = [];
+    const waiting: { round: number; count: number }[] = [];
+    let scored = false;
+    for (const round of past) {
+      const cached = saved.get(`result:${round}`);
+      if (cached) { done.push(JSON.parse(cached)); continue; }
+      const count = Number(saved.get(`count:${round}`) ?? 0);
+      if (!count) continue;
+      // 한 번의 요청에서는 한 회차만 계산합니다.
+      const draw = round <= completed && !scored ? (await loadDraws(env, round - 1, completed)).draws.find(d => d.round === round) : undefined;
+      if (!draw) { waiting.push({ round, count }); continue; }
+      scored = true;
+      const result = await scoreRound(env.DB, draw);
+      await env.DB.prepare('INSERT OR REPLACE INTO app_cache (key,value,updated) VALUES (?1,?2,?3)').bind(`result:${round}`, JSON.stringify(result), Date.now()).run();
+      done.push(result);
+    }
+    return json({ open: { round: open, count: Number(saved.get(`count:${open}`) ?? 0) }, waiting, results: done }, 200, 'public, max-age=60');
+  } catch (e) {
+    console.error('results', e);
+    return json({ error: '적중 현황을 불러오지 못했습니다.' }, 503);
+  }
+}
+
 /* ---------- 광고 설정 ---------- */
 const RESTRICTED = new Set('AT BE BG HR CY CZ DK EE FI FR DE GR HU IS IE IT LV LI LT LU MT NL NO PL PT RO SK SI ES SE GB CH'.split(' '));
 function adConfig(request: Request, env: Env) {
@@ -180,6 +276,8 @@ export default {
     const { pathname } = new URL(request.url);
     if (pathname === '/api/draws' && request.method === 'GET') return draws(request, env);
     if (pathname === '/api/box') return box(request, env);
+    if (pathname === '/api/picks' && request.method === 'POST') return picks(request, env);
+    if (pathname === '/api/results' && request.method === 'GET') return results(env);
     if (pathname === '/api/ad-config' && request.method === 'GET') return adConfig(request, env);
     if (pathname.startsWith('/api/')) return json({ error: '없는 주소입니다.' }, 404);
     return env.ASSETS.fetch(request as never) as unknown as Response;

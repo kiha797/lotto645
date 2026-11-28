@@ -130,6 +130,14 @@ export function expectedRound(now = new Date()) {
 }
 export function drawDate(round: number) { return new Date(Date.parse('2002-12-07T20:45:00+09:00') + (round - 1) * 604800000); }
 
+/** 판매 마감: 추첨일(토) 20:00. 추첨 방송 45분 전입니다. */
+export function salesClose(round: number) { return new Date(drawDate(round).getTime() - 45 * 60_000); }
+/** 지금 사는(저장하는) 번호가 해당하는 회차 */
+export function salesRound(now = new Date()) {
+  const round = expectedRound(now);
+  return now.getTime() >= salesClose(round).getTime() ? round + 1 : round;
+}
+
 export function mergeDraws(base: Draw[], more: Draw[]) {
   const map = new Map(base.map(d => [d.round, d]));
   for (const d of more) if (validDraw(d)) map.set(d.round, { ...map.get(d.round), ...d });
