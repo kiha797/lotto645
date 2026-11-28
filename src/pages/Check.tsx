@@ -3,6 +3,7 @@ import { Camera, ChevronLeft, ChevronRight, ClipboardPaste, X } from 'lucide-rea
 import { expectedRound, rank, type Draw } from '../../lib/lotto';
 import { parseTicketQr } from '../../lib/qr';
 import { saveTickets, useBox, useDraws } from '../data';
+import { AdSlot } from '../components/ads';
 import { PageReading } from '../components/content';
 import { Balls, NumberGrid, PageTitle, Segmented, toast } from '../components/ui';
 
@@ -136,6 +137,7 @@ export function Check() {
               <p>{r.rank ? <><span className="crowd c-적음">{r.rank}등</span><span>{prizeText(r.rank, d!)}</span></> : <span>{r.hits}개 일치</span>}</p></div></li>; })}</ol>}
       </section>}
     </div>
+    <AdSlot />
     <PageReading view="check" />
   </>;
 }

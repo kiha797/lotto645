@@ -5,34 +5,31 @@ const empty: AdConfig = { client: '', slots: { sidebar: '', content: '' }, enabl
 const AdContext = createContext<AdConfig>(empty);
 declare global { interface Window { adsbygoogle?: Record<string, unknown>[] } }
 
+/** 방문자가 광고를 끈 경우에만 이 값이 'no' 입니다. */
+export const AD_CHOICE = 'lotto-ad-consent';
+
 export function AdProvider({ children }: { children: ReactNode }) {
-  const [consent, setConsent] = useState<string | null>(null);
-  const [asking, setAsking] = useState(false);
+  const [allowed, setAllowed] = useState(false);
   const [config, setConfig] = useState<AdConfig>(empty);
   useEffect(() => {
-    setConsent(localStorage.getItem('lotto-ad-consent'));
-    const reset = () => { setConsent(null); setAsking(true); };
-    window.addEventListener('lotto-ad-preferences', reset);
+    const read = () => setAllowed(localStorage.getItem(AD_CHOICE) !== 'no');
+    read();
+    window.addEventListener('lotto-ad-preferences', read);
+    // 서버가 접속 국가를 보고 유럽경제지역·영국·스위스에는 광고를 끕니다.
     fetch('/api/ad-config').then(r => r.json() as Promise<AdConfig>)
       .then(d => setConfig({ ...d, enabled: d.enabled && location.hostname.endsWith('.labelpos.com') })).catch(() => {});
-    return () => window.removeEventListener('lotto-ad-preferences', reset);
+    return () => window.removeEventListener('lotto-ad-preferences', read);
   }, []);
+  const enabled = allowed && config.enabled && !!config.client;
   useEffect(() => {
-    if (consent !== 'yes' || !config.enabled || !config.client || document.getElementById('lotto-adsense-script')) return;
+    // 광고 영역이 없는 페이지(보관함·약관 등)에서는 광고 코드를 불러오지 않습니다.
+    if (!enabled || !document.querySelector('.ad') || document.getElementById('lotto-adsense-script')) return;
     const s = document.createElement('script');
     s.id = 'lotto-adsense-script'; s.async = true; s.crossOrigin = 'anonymous';
     s.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${config.client}`;
     document.head.appendChild(s);
-  }, [config, consent]);
-  const decide = (v: string) => { localStorage.setItem('lotto-ad-consent', v); setConsent(v); setAsking(false); };
-  return <AdContext.Provider value={{ ...config, enabled: config.enabled && consent === 'yes' }}>
-    {children}
-    {((config.enabled && consent === null) || asking) && <div className="consent" role="dialog" aria-label="외부 광고 서비스 설정">
-      <div><b>외부 광고 서비스 설정</b><p>허용하면 Google 광고 서비스가 로드될 수 있습니다. <a href="/privacy">정보 사용 안내</a></p></div>
-      <div className="row"><button type="button" className="btn" onClick={() => decide('no')}>허용하지 않음</button>
-        <button type="button" className="btn primary" onClick={() => decide('yes')}>허용</button></div>
-    </div>}
-  </AdContext.Provider>;
+  }, [enabled, config.client]);
+  return <AdContext.Provider value={{ ...config, enabled }}>{children}</AdContext.Provider>;
 }
 
 export function AdSlot({ placement = 'content' }: { placement?: 'sidebar' | 'content' }) {
@@ -52,9 +49,10 @@ export function AdSlot({ placement = 'content' }: { placement?: 'sidebar' | 'con
     observer.observe(el.current);
     return () => observer.disconnect();
   }, [active]);
-  // 광고를 보낼 수 없을 때는 빈 상자를 남기지 않습니다.
-  if (!active) return null;
+  // 광고가 아직 나가지 않을 때도 자리를 보여줍니다. (Google이 채우지 못한 광고는 CSS로 접습니다.)
   return <aside className={`ad ad-${placement}`} aria-label="광고"><span>광고</span>
-    <ins ref={el} className="adsbygoogle" style={{ display: 'block' }} data-ad-client={config.client} data-ad-slot={slot} data-ad-format="auto" data-full-width-responsive="true" />
+    {active
+      ? <ins ref={el} className="adsbygoogle" style={{ display: 'block' }} data-ad-client={config.client} data-ad-slot={slot} data-ad-format="auto" data-full-width-responsive="true" />
+      : <div className="ad-placeholder">광고 게재 준비 영역</div>}
   </aside>;
 }

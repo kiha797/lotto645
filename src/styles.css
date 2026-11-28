@@ -285,10 +285,13 @@ th { font-size: 12px; color: var(--muted); font-weight: 650; }
 .toast { pointer-events: auto; display: flex; align-items: center; gap: 16px; background: var(--text); color: var(--surface); padding: 12px 18px; border-radius: 14px; font-size: 14px; font-weight: 600; animation: rise .22s; }
 .toast button { border: 0; background: none; padding: 0; color: inherit; text-decoration: underline; font-weight: 800; }
 @keyframes rise { from { transform: translateY(10px); opacity: 0; } }
-.consent { position: fixed; z-index: 55; left: 16px; right: 16px; bottom: 16px; max-width: 640px; margin-inline: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; box-shadow: 0 12px 40px rgb(0 0 0 / .2); display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; font-size: 14px; }
-.consent a { text-decoration: underline; }
-.ad { min-width: 0; overflow: hidden; text-align: center; }
-.ad > span { font-size: 11px; color: var(--muted); }
+.ad { width: 100%; min-width: 0; overflow: hidden; text-align: center; padding: 8px 12px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.ad > span { display: block; font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+.ad-placeholder { display: grid; place-items: center; min-height: 96px; border: 1px dashed var(--line); border-radius: var(--radius-s); font-size: 13px; color: var(--muted); }
+.ad-sidebar .ad-placeholder { min-height: 230px; }
+.ad ins { width: 100%; min-height: 100px; }
+.ad-sidebar ins { min-height: 230px; }
+.ad:has(ins[data-ad-status='unfilled']) { display: none; }
 .footer { margin-top: 56px; padding-block: 28px 40px; border-top: 1px solid var(--line); display: grid; gap: 12px; font-size: 14px; }
 .footer nav { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--muted); }
 .footer .muted { font-size: 13px; }
@@ -323,7 +326,6 @@ th { font-size: 12px; color: var(--muted); font-weight: 650; }
   .bottom-nav a { display: grid; justify-items: center; gap: 2px; padding: 4px 0; font-size: 11px; font-weight: 650; color: var(--muted); }
   .bottom-nav a[aria-current] { color: var(--accent); }
   .toast-wrap { bottom: calc(82px + env(safe-area-inset-bottom)); }
-  .consent { bottom: calc(76px + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 760px) {
   /* 게임 한 줄(공 6개)은 항상 한 줄에 보이게 */

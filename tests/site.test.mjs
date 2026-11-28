@@ -89,6 +89,12 @@ test('QR 주소 읽기', () => {
   assert.equal(s.parseTicketQr('https://example.com'), null);
 });
 
+test('광고 영역은 공개 페이지에만 있다', () => {
+  const html = name => readFileSync(new URL(`../dist/client/${name}.html`, import.meta.url), 'utf8');
+  for (const p of ['index', 'check', 'history', 'stats', 'methods', 'probability', 'guides', 'guides/odd-even']) assert.ok(html(p).includes('class="ad ad-'), p);
+  for (const p of ['saved', 'privacy', 'terms', 'about', '404']) assert.ok(!html(p).includes('class="ad ad-'), p);
+});
+
 test('모든 페이지가 만들어지고 검색 주소가 대표 도메인이다', () => {
   for (const r of s.routes) {
     const file = new URL(`../dist/client/${r.path === '/' ? 'index' : r.path.slice(1)}.html`, import.meta.url);
