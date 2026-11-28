@@ -103,6 +103,21 @@ test('판매 마감 20:00 이후 저장은 다음 회차', () => {
   assert.equal(s.lotto.salesRound(new Date('2026-11-22T10:00:00+09:00')), 1252);
 });
 
+test('한 게임만 다시 뽑기는 고정 번호를 지킨다', () => {
+  const rules = s.presets.toRules(s.presets.presetFor('golden'));
+  const opts = { ...base, method: 'golden', rules };
+  const rows = s.lotto.generate(draws, { ...opts, overlap: 0 });
+  for (let i = 0; i < 40; i++) {
+    const index = i % 5, pins = rows[index].slice(0, 2);
+    const next = s.lotto.reroll(draws, opts, rows, index, pins, true);
+    assert.ok(next && s.lotto.validNumbers(next));
+    assert.ok(pins.every(n => next.includes(n)));
+    assert.notEqual(next.join(), rows[index].join());
+    rows[index] = next;
+  }
+  assert.equal(s.lotto.reroll(draws, opts, rows, 0, rows[0], true), null);
+});
+
 test('몰리는 조합 판정', () => {
   assert.ok(s.lotto.crowdedReasons([1, 2, 3, 4, 5, 6]).length);
   assert.ok(s.lotto.crowdedReasons([5, 12, 19, 26, 33, 40]).includes('같은 간격 반복'));

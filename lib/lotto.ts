@@ -125,6 +125,28 @@ export function generate(draws: Draw[], opts: GenerateOptions) {
   return best;
 }
 
+/**
+ * 한 게임만 다시 뽑습니다. pins 의 번호는 그대로 둡니다.
+ * spread 이면 다른 게임의 번호를 되도록 피하고, 불가능하면 겹침을 허용합니다.
+ */
+export function reroll(draws: Draw[], opts: GenerateOptions, rows: number[][], index: number, pins: number[], spread: boolean) {
+  const include = [...new Set([...pins, ...opts.include])].sort((a, b) => a - b);
+  if (include.length >= 6) return null;
+  const others = rows.filter((_, i) => i !== index);
+  const used = others.flat().filter(n => !include.includes(n));
+  const taken = new Set(rows.map(r => r.join(',')));
+  const pools = spread ? [[...new Set([...opts.exclude, ...used])], opts.exclude] : [opts.exclude];
+  for (const exclude of pools) {
+    if (45 - exclude.filter(n => !include.includes(n)).length < 6) continue;
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const [next] = generate(draws, { ...opts, include, exclude: exclude.filter(n => !include.includes(n)), count: 1, overlap: undefined });
+      if (!next) break;
+      if (!taken.has(next.join(','))) return next;
+    }
+  }
+  return null;
+}
+
 export function expectedRound(now = new Date()) {
   return Math.max(1, Math.floor((now.getTime() - Date.parse('2002-12-07T20:45:00+09:00')) / 604800000) + 2);
 }

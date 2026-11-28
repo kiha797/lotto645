@@ -14,8 +14,12 @@ const active = (path: string, href: string) => (href === '/' ? path === '/' : pa
 function toggleTheme() {
   const root = document.documentElement;
   const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-  root.dataset.theme = dark ? 'light' : 'dark';
-  localStorage.setItem('lotto-theme', root.dataset.theme);
+  const apply = () => {
+    root.dataset.theme = dark ? 'light' : 'dark';
+    localStorage.setItem('lotto-theme', root.dataset.theme);
+  };
+  const doc = document as Document & { startViewTransition?: (f: () => void) => void };
+  if (doc.startViewTransition) doc.startViewTransition(apply); else apply();
 }
 
 export function Header({ path }: { path: string }) {

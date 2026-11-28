@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { RotateCcw, Search } from 'lucide-react';
 import { distribution, metrics, oddTheoretical, TOTAL } from '../../lib/analysis';
-import { ALL, odd, pairs, stats, sum } from '../../lib/lotto';
+import { ALL, odd, pairs, stats, sum, type Draw } from '../../lib/lotto';
 import { useData, useDraws } from '../data';
 import { AdSlot } from '../components/ads';
 import { PageReading } from '../components/content';
@@ -44,6 +44,21 @@ export function History() {
   </>;
 }
 
+function NumberDetail({ n, count, gap, sample }: { n: number; count: number; gap: number; sample: Draw[] }) {
+  const recent = sample.slice(0, 50).reverse();
+  const together = ALL.filter(x => x !== n).map(x => ({ x, c: sample.filter(d => d.numbers.includes(n) && d.numbers.includes(x)).length }))
+    .sort((a, b) => b.c - a.c || a.x - b.x).slice(0, 5).filter(t => t.c);
+  return <div className="number-detail">
+    <div className="row between"><div className="row"><Ball n={n} /><p><b>{n}번</b><span>{sample.length}회 중 {count}회 출현 · {gap === 0 ? '최근 회차에 출현' : `${gap}회째 미출현`}</span></p></div>
+      <a className="btn primary" href={`/?include=${n}`}>이 번호 넣고 뽑기</a></div>
+    <div><small>최근 {recent.length}회 흐름 (오른쪽이 최신)</small>
+      <div className="timeline" role="img" aria-label={`최근 ${recent.length}회 중 ${recent.filter(d => d.numbers.includes(n)).length}회 출현`}>
+        {recent.map((d, i) => <i key={d.round} className={d.numbers.includes(n) ? 'hit' : ''} title={`${d.round}회`} style={{ animationDelay: `${i * 8}ms` }} />)}</div></div>
+    {together.length > 0 && <div><small>같은 회차에 함께 나온 번호</small>
+      <ul className="together">{together.map(t => <li key={t.x}><Ball n={t.x} size="sm" /><span>{t.c}회</span></li>)}</ul></div>}
+  </div>;
+}
+
 export function Stats() {
   const { popularity } = useData();
   const { draws, full } = useDraws();
@@ -75,7 +90,7 @@ export function Stats() {
     <section className="card">
       <div className="card-head"><h2>번호별 출현 횟수</h2><span className="legend">적음<i />많음</span></div>
       <div className="heat">{s.map(x => <button type="button" key={x.n} aria-pressed={picked === x.n} onClick={() => setPicked(x.n)} style={{ '--v': max === min ? 0.5 : (x.count - min) / (max - min) } as React.CSSProperties} aria-label={`${x.n}번 ${x.count}회`}><b>{x.n}</b><small>{x.count}</small></button>)}</div>
-      <p className="detail" aria-live="polite">{detail ? `${detail.n}번 · ${n}회 중 ${detail.count}회 출현 · ${detail.gap === 0 ? '최근 회차에 출현' : `${detail.gap}회째 미출현`}` : '번호를 누르면 자세히 볼 수 있습니다.'}</p>
+      <div aria-live="polite">{detail ? <NumberDetail key={detail.n} n={detail.n} count={detail.count} gap={detail.gap} sample={sample} /> : <p className="detail">번호를 누르면 최근 흐름과 함께 나온 번호를 볼 수 있습니다.</p>}</div>
     </section>
     <div className="chart-grid">{charts.map(([title, desc, items]) => <section className="card" key={title}><div className="card-head"><h2>{title}</h2><span className="muted small">{desc}</span></div><Bars items={items} total={sample.length} /></section>)}</div>
     <AdSlot />

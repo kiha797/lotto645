@@ -8,8 +8,19 @@ export const DataContext = createContext<PageData>(null as unknown as PageData);
 export const useData = () => useContext(DataContext);
 
 type DrawState = { draws: Draw[]; full: boolean; status: 'loading' | 'ready' | 'offline' };
-let shared: Promise<{ draws: Draw[]; ok: boolean }> | undefined;
+let current: DrawState | undefined;
+let started = false;
+const watchers = new Set<(s: DrawState) => void>();
+function publish(draws: Draw[], ok: boolean) {
+  current = { draws, full: draws[draws.length - 1].round === 1, status: ok ? 'ready' : 'offline' };
+  watchers.forEach(f => f(current!));
+}
 
+async function fetchNewer(after: number, cache: RequestCache = 'default') {
+  const r = await fetch(`/api/draws?after=${after}`, { cache });
+  if (!r.ok) throw new Error();
+  return (await r.json() as { draws: Draw[] }).draws;
+}
 async function loadAll(initial: Draw[]) {
   let draws = initial, ok = true;
   try {
@@ -17,25 +28,30 @@ async function loadAll(initial: Draw[]) {
     if (!r.ok) throw new Error();
     draws = mergeDraws(draws, await r.json());
   } catch { ok = false; }
+  try { draws = mergeDraws(draws, await fetchNewer(draws[0].round)); } catch { ok = false; }
+  publish(draws, ok);
+}
+/** 새 회차가 있는지 다시 확인합니다. 새로 도착했으면 true. */
+export async function refreshDraws() {
+  if (!current) return false;
+  const before = current.draws[0].round;
   try {
-    const r = await fetch(`/api/draws?after=${draws[0].round}`);
-    if (!r.ok) throw new Error();
-    draws = mergeDraws(draws, (await r.json() as { draws: Draw[] }).draws);
-  } catch { ok = false; }
-  return { draws, ok };
+    const more = await fetchNewer(before, 'no-store');
+    if (!more.length) return false;
+    publish(mergeDraws(current.draws, more), true);
+    return current!.draws[0].round > before;
+  } catch { return false; }
 }
 
-/** 처음에는 최근 회차만, 이어서 전체 기록과 최신 결과를 불러옵니다. */
+/** 처음에는 최근 회차만, 이어서 전체 기록과 최신 결과를 불러옵니다. 이후 갱신은 모든 화면에 함께 반영됩니다. */
 export function useDraws(): DrawState {
   const { draws: initial } = useData();
   const [state, setState] = useState<DrawState>({ draws: initial, full: false, status: 'loading' });
   useEffect(() => {
-    let alive = true;
-    shared ??= loadAll(initial);
-    shared.then(({ draws, ok }) => {
-      if (alive) setState({ draws, full: draws[draws.length - 1].round === 1, status: ok ? 'ready' : 'offline' });
-    });
-    return () => { alive = false; };
+    watchers.add(setState);
+    if (current) setState(current);
+    if (!started) { started = true; loadAll(initial); }
+    return () => { watchers.delete(setState); };
   }, [initial]);
   return state;
 }

@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Bookmark, Check, ChevronRight, Copy, RotateCcw, Share2, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { LiveHero } from '../components/live';
+import { useRoll } from '../components/motion';
+import { Bookmark, Check, ChevronRight, Copy, Pin, RefreshCw, RotateCcw, Share2, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { matchesRules, metrics, patternFrequency, patternHistory, TOTAL, type PatternKey } from '../../lib/analysis';
 import { NO_CONDITIONS, pickConditions, presetFor, readConditions, sameConditions, toRules, type Conditions, type Filters } from '../../lib/presets';
 import { coverageDisjoint, coverageRandom } from '../../lib/coverage';
-import { drawDate, expectedRound, generate, odd, salesRound, stats, sum, type Draw } from '../../lib/lotto';
+import { generate, odd, reroll, salesRound, stats, sum, type Draw } from '../../lib/lotto';
 import { comboIndex, crowdLabel } from '../../lib/popularity';
-import { sameTicket, saveTickets, useBox, useData, useDraws, useNow } from '../data';
+import { sameTicket, saveTickets, useBox, useData, useDraws } from '../data';
 import { AdSlot } from '../components/ads';
 import { PageReading } from '../components/content';
 import { MyResultBanner, SiteResults } from '../components/results';
@@ -46,30 +48,13 @@ function describe(f: Filters) {
   return out;
 }
 
-function LatestCard({ draw }: { draw: Draw }) {
-  return <section className="card latest">
-    <div className="card-head"><h2><em>{draw.round.toLocaleString()}회</em> 당첨번호</h2><span className="muted">{draw.date.replaceAll('-', '.')}</span></div>
-    <Balls numbers={draw.numbers} bonus={draw.bonus} size="lg" />
-    <dl>
-      <div><dt>1등 1인당</dt><dd>{draw.prize ? `${(draw.prize / 1e8).toFixed(1)}억원` : '확인 중'}</dd></div>
-      <div><dt>1등 당첨</dt><dd>{draw.winners ?? '—'}명</dd></div>
-      <a href="/history">전체 기록<ChevronRight size={15} /></a>
-    </dl>
-  </section>;
-}
-function NextCard() {
-  const now = useNow();
-  const round = now ? expectedRound(now) : null;
-  const target = round ? drawDate(round) : null;
-  const left = now && target ? Math.max(0, Math.floor((target.getTime() - now.getTime()) / 1000)) : null;
-  const parts: [string, number | null][] = left === null ? [['일', null], ['시간', null], ['분', null], ['초', null]]
-    : [['일', Math.floor(left / 86400)], ['시간', Math.floor(left / 3600) % 24], ['분', Math.floor(left / 60) % 60], ['초', left % 60]];
-  return <section className="card next">
-    <div className="card-head"><h2>{round ? `${round.toLocaleString()}회` : '다음'} 추첨까지</h2>
-      <span>{target ? target.toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric' }) : ''} 토 20:45</span></div>
-    <div className="countdown" role="timer">{parts.map(([unit, v]) => <div key={unit}><b>{v === null ? '–' : String(v).padStart(2, '0')}</b><span>{unit}</span></div>)}</div>
-    <a className="btn" href="/check">지난 회차 당첨 확인</a>
-  </section>;
+/** 뽑힌 한 게임. 번호를 누르면 고정되고, 다시 뽑기를 누르면 나머지만 바뀝니다. */
+function GameBalls({ numbers, token, delay, pins, onPin }: { numbers: number[]; token: string; delay: number; pins: number[]; onPin: (n: number) => void }) {
+  const { values, spinning } = useRoll(numbers, token, delay, pins);
+  return <span className="balls pins" role="group" aria-label={`번호 ${numbers.join(', ')}`}>
+    {values.map((n, i) => { const held = pins.includes(numbers[i]);
+      return <button type="button" key={i} aria-pressed={held} aria-label={`${numbers[i]}번 ${held ? '고정 해제' : '고정'}`} onClick={() => onPin(numbers[i])}><Ball n={n} rolling={spinning[i]} /></button>; })}
+  </span>;
 }
 
 function FilterPanel({ f, set, draws }: { f: Filters; set: (f: Filters) => void; draws: Draw[] }) {
@@ -114,7 +99,7 @@ function FilterPanel({ f, set, draws }: { f: Filters; set: (f: Filters) => void;
   </div>;
 }
 
-type Result = { rows: number[][]; round: number; method: string; label: string; previous: number[]; overlap?: number; stamp: number };
+type Result = { rows: number[][]; round: number; method: string; label: string; previous: number[]; overlap?: number; stamp: number; pins: number[][]; turns: number[] };
 
 export function Home() {
   const { popularity } = useData();
@@ -147,7 +132,10 @@ export function Home() {
     if (q && METHODS.some(m => m[0] === q)) chosen = q;
     setMine(saved);
     setMethod(chosen);
-    setFilters({ ...NO_FILTERS, ...(saved[chosen] ?? presetFor(chosen)) });
+    // 통계의 "이 번호 넣고 뽑기"에서 넘어온 경우
+    const wanted = Number(new URLSearchParams(location.search).get('include'));
+    const include = Number.isInteger(wanted) && wanted >= 1 && wanted <= 45 ? [wanted] : [];
+    setFilters({ ...NO_FILTERS, ...(saved[chosen] ?? presetFor(chosen)), include });
     setRestored(true);
   }, []);
   useEffect(() => { if (restored) localStorage.setItem('lotto-options-v2', JSON.stringify({ method, count, spread })); }, [restored, method, count, spread]);
@@ -186,7 +174,8 @@ export function Home() {
     }
     if (!rows.length) return toast('조건에 맞는 조합이 없습니다. 조건을 줄여주세요.');
     setResult({ rows, round: salesRound(), method, label: METHODS.find(m => m[0] === method)![1], previous: draws[0].numbers,
-      overlap, stamp: Date.now() });
+      overlap, stamp: Date.now(), pins: rows.map(() => []), turns: rows.map(() => 0) });
+    if (!quiet) navigator.vibrate?.(12);
     if (rows.length < count) toast(`조건에 맞는 ${rows.length}게임만 만들었습니다.`);
     else if (!quiet && tries[0] === 0 && overlap !== 0) toast('번호를 완전히 안 겹치게 할 수 없어 일부 겹침을 허용했습니다.');
   }
@@ -198,12 +187,30 @@ export function Home() {
     if (!result) make(true);
   }, [restored, status]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const pin = (i: number, n: number) => {
+    if (!result) return;
+    const held = result.pins[i];
+    if (!held.includes(n) && held.length >= 5) return toast('한 게임에서 5개까지 고정할 수 있습니다.');
+    setResult({ ...result, pins: result.pins.map((p, j) => (j !== i ? p : held.includes(n) ? held.filter(x => x !== n) : [...held, n])) });
+  };
+  const again = (i: number) => {
+    if (!result) return;
+    const next = reroll(draws, { method, count: 1, include: filters.include, exclude: filters.exclude, period, rules: toRules(filters), popularity },
+      result.rows, i, result.pins[i], spread);
+    if (!next) return toast('고정한 번호와 조건에 맞는 다른 조합이 없습니다.');
+    navigator.vibrate?.(8);
+    setResult({ ...result, rows: result.rows.map((r, j) => (j === i ? next : r)), turns: result.turns.map((t, j) => (j === i ? t + 1 : t)), method, label: METHODS.find(m => m[0] === method)![1] });
+  };
+
+  // 화면을 켜 둔 채 판매가 마감되면 다음 회차용으로 저장합니다.
+  const saveRound = result ? Math.max(result.round, salesRound()) : 0;
   const save = (rows: number[][]) => {
     if (!result) return;
-    const n = saveTickets(rows, result.round, result.label);
-    toast(n < 0 ? '보관함이 가득 찼습니다.' : n === 0 ? '이미 저장한 번호입니다.' : `${n}게임을 보관함에 저장했습니다.`);
+    const round = Math.max(result.round, salesRound());
+    const n = saveTickets(rows, round, result.label);
+    toast(n < 0 ? '보관함이 가득 찼습니다.' : n === 0 ? '이미 저장한 번호입니다.' : `${n}게임을 ${round}회용으로 저장했습니다.`);
   };
-  const asText = () => result ? `로또 ${result.round}회\n` + result.rows.map((r, i) => `${String.fromCharCode(65 + i)}  ${r.map(n => String(n).padStart(2, '0')).join(' ')}`).join('\n') : '';
+  const asText = () => result ? `로또 ${saveRound}회\n` + result.rows.map((r, i) => `${String.fromCharCode(65 + i)}  ${r.map(n => String(n).padStart(2, '0')).join(' ')}`).join('\n') : '';
   const share = async () => {
     if (navigator.share) { try { await navigator.share({ title: '로또노트', text: asText(), url: location.origin }); } catch { /* 사용자가 닫음 */ } }
     else copyText(asText());
@@ -219,11 +226,11 @@ export function Home() {
   return <>
     <h1 className="sr-only">로또 6/45 번호 추천과 당첨 확인</h1>
     <MyResultBanner />
-    <div className="hero"><LatestCard draw={draws[0]} /><NextCard /></div>
+    <LiveHero />
     {status === 'offline' && <p className="notice">최신 결과 연결이 지연되어 {draws[0].round}회까지의 자료를 표시합니다.</p>}
     <div className="main-grid">
       <section className="card generator" id="generator">
-        <div className="card-head"><h2>번호 뽑기</h2>{result && <span className="tag">{result.round}회용</span>}</div>
+        <div className="card-head"><h2>번호 뽑기</h2>{result && <span className="tag">{saveRound}회용</span>}</div>
         <div className="chips methods" role="group" aria-label="추천 방식">
           {METHODS.map(([id, label]) => <button type="button" key={id} aria-pressed={method === id} onClick={() => choose(id)}>{(id === 'golden' || id === 'smart') && <Sparkles size={14} />}{label}{mine[id] && <small>내 기준</small>}</button>)}
         </div>
@@ -248,18 +255,21 @@ export function Home() {
         <ol className="results" aria-live="polite">
           {!result && <li className="placeholder">번호를 준비하고 있습니다.</li>}
           {result?.rows.map((ns, i) => {
-            const saved = tickets.some(t => sameTicket(t, ns, result.round));
+            const saved = tickets.some(t => sameTicket(t, ns, saveRound));
             const m = metrics(ns, result.previous);
-            return <li key={`${result.stamp}-${ns.join('-')}`}>
+            const held = result.pins[i];
+            return <li key={`${result.stamp}-${i}`} style={{ animationDelay: `${i * 70}ms` }}>
               <i>{String.fromCharCode(65 + i)}</i>
-              <div><Balls numbers={ns} animate={i * 90} />
+              <div><GameBalls numbers={ns} token={`${result.stamp}-${result.turns[i]}`} delay={result.turns[i] ? 0 : i * 130} pins={held} onPin={n => pin(i, n)} />
                 <p><span className={`crowd c-${crowdLabel(comboIndex(ns, popularity))}`}>몰림 {crowdLabel(comboIndex(ns, popularity))}</span>
-                  <span>합 {m.sum}</span><span>홀짝 {odd(ns)}:{6 - odd(ns)}</span><span>AC {m.ac}</span></p></div>
+                  <span>합 {m.sum}</span><span>홀짝 {odd(ns)}:{6 - odd(ns)}</span><span>AC {m.ac}</span>{held.length > 0 && <span className="held"><Pin size={11} />{held.length}개 고정</span>}</p></div>
+              <button type="button" className="icon" onClick={() => again(i)} aria-label={`${String.fromCharCode(65 + i)}게임 다시 뽑기`} title="이 게임만 다시 뽑기"><RefreshCw size={17} key={result.turns[i]} className={result.turns[i] ? 'turned' : ''} /></button>
               <button type="button" className={`icon${saved ? ' done' : ''}`} onClick={() => save([ns])} disabled={saved} aria-label={saved ? '저장됨' : '이 게임 저장'}>{saved ? <Check size={18} /> : <Bookmark size={18} />}</button>
             </li>;
           })}
         </ol>
         {result && <>
+          <p className="muted small tip"><Pin size={13} />번호를 누르면 고정됩니다. ↻ 를 누르면 나머지 번호만 다시 뽑습니다.</p>
           <div className="actions">
             <button type="button" className="btn primary" onClick={() => save(result.rows)}><Bookmark size={15} />모두 저장</button>
             <button type="button" className="btn" onClick={() => copyText(asText())}><Copy size={15} />복사</button>

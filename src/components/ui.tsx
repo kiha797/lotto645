@@ -2,8 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { ALL } from '../../lib/lotto';
 
 export const ballTone = (n: number) => (n <= 10 ? 'y' : n <= 20 ? 'b' : n <= 30 ? 'r' : n <= 40 ? 'k' : 'g');
-export function Ball({ n, size, dim, delay }: { n: number; size?: 'sm' | 'lg'; dim?: boolean; delay?: number }) {
-  return <span className={`ball ${ballTone(n)}${size ? ` ${size}` : ''}${dim ? ' dim' : ''}${delay !== undefined ? ' pop' : ''}`}
+export function Ball({ n, size, dim, delay, rolling }: { n: number; size?: 'sm' | 'lg'; dim?: boolean; delay?: number; rolling?: boolean }) {
+  return <span className={`ball ${ballTone(n)}${size ? ` ${size}` : ''}${dim ? ' dim' : ''}${delay !== undefined ? ' pop' : ''}${rolling ? ' rolling' : ''}`}
     style={delay !== undefined ? { animationDelay: `${delay}ms` } : undefined}>{n}</span>;
 }
 export function Balls({ numbers, bonus, size, match, animate }: { numbers: number[]; bonus?: number; size?: 'sm' | 'lg'; match?: number[]; animate?: number }) {

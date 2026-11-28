@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ChevronRight, Trophy, X } from 'lucide-react';
 import { rank, salesRound } from '../../lib/lotto';
 import { SHARE_KEY, useBox, useDraws } from '../data';
+import { Confetti, CountUp } from './motion';
 import { Switch } from './ui';
 
 const SEEN = 'lotto-seen-result';
@@ -19,6 +20,7 @@ export function MyResultBanner() {
   const ranks = mine.map(t => rank(t.numbers, draw).rank).filter(Boolean);
   const summary = [1, 2, 3, 4, 5].map(r => ({ r, n: ranks.filter(x => x === r).length })).filter(x => x.n).map(x => `${x.r}등 ${x.n}게임`).join(', ');
   return <aside className={`my-result${ranks.length ? ' win' : ''}`} aria-label="내 번호 추첨 결과">
+    {ranks.length > 0 && <Confetti />}
     <Trophy size={20} />
     <p><b>{draw.round}회 결과가 나왔어요</b><span>저장한 {mine.length}게임 중 {summary || '당첨 없음'}</span></p>
     <a className="btn" href="/saved">확인<ChevronRight size={15} /></a>
@@ -41,12 +43,17 @@ export function SiteResults() {
     const refresh = () => load('no-store');
     load('default');
     window.addEventListener('lotto-picks-sent', refresh);
-    return () => window.removeEventListener('lotto-picks-sent', refresh);
+    // 이 영역이 화면에 보이는 동안에만 2~3분마다 새로 받습니다.
+    const timer = setInterval(() => {
+      const box = document.getElementById('site-results')?.getBoundingClientRect();
+      if (!document.hidden && box && box.top < innerHeight && box.bottom > 0) refresh();
+    }, 120_000 + Math.random() * 30_000);
+    return () => { window.removeEventListener('lotto-picks-sent', refresh); clearInterval(timer); };
   }, []);
   if (!data) return null;
   return <section className="card section site-results" id="site-results">
     <div className="card-head"><h2>로또노트 저장 번호 적중 현황</h2>
-      <span className="tag">{data.open.round}회 저장 {data.open.count.toLocaleString()}게임</span></div>
+      <span className="tag live"><i />{data.open.round}회 저장 <CountUp value={data.open.count} />게임</span></div>
     {data.waiting.map(w => <p className="notice" key={w.round}>{w.round}회 · 저장 {w.count.toLocaleString()}게임 · 추첨 결과를 기다리고 있습니다.</p>)}
     {data.results.some(r => r.ranks[0] > 0) && data.results.filter(r => r.ranks[0] > 0).map(r => <p className="verdict win" key={r.round}><b>{r.round}회 저장 번호에서 1등 일치 {r.ranks[0]}게임</b></p>)}
     {data.results.length ? <div className="table-wrap"><table>

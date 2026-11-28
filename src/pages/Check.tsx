@@ -4,6 +4,7 @@ import { rank, salesRound, type Draw } from '../../lib/lotto';
 import { parseTicketQr } from '../../lib/qr';
 import { saveTickets, useBox, useDraws } from '../data';
 import { AdSlot } from '../components/ads';
+import { Confetti } from '../components/motion';
 import { PageReading } from '../components/content';
 import { Balls, NumberGrid, PageTitle, Segmented, toast } from '../components/ui';
 
@@ -18,6 +19,7 @@ function ResultList({ games, draw }: { games: number[][]; draw: Draw }) {
   const wins = results.filter(r => r.rank).length;
   return <div className="check-result" aria-live="polite">
     <div className={`verdict${wins ? ' win' : ''}`}>
+      {wins > 0 && <Confetti key={`${draw.round}-${games.join()}`} />}
       <b>{wins ? `${wins}게임 당첨` : '아쉽게도 미당첨'}</b>
       <span>{draw.round}회 · {draw.date.replaceAll('-', '.')}</span>
       <Balls numbers={draw.numbers} bonus={draw.bonus} size="sm" />

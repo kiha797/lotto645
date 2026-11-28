@@ -3,14 +3,14 @@
  * 이 Worker는 /api/* 요청만 처리합니다. 저장소는 D1 lotto645-db 입니다.
  */
 import type { D1Database, Fetcher } from '@cloudflare/workers-types';
-import { expectedRound, salesRound, validDraw, validNumbers, mergeDraws, type Draw, type Ticket } from '../lib/lotto';
+import { drawDate, expectedRound, salesRound, validDraw, validNumbers, mergeDraws, type Draw, type Ticket } from '../lib/lotto';
 
 type Env = {
   DB: D1Database; ASSETS: Fetcher;
   ADSENSE_CLIENT_ID?: string; ADSENSE_SLOT_SIDEBAR?: string; ADSENSE_SLOT_CONTENT?: string; ADSENSE_ENABLED?: string;
 };
 
-export const LIMITS = { dailyWrites: 500, tickets: 300, bodyBytes: 60_000, retryMs: 10 * 60_000, keepDraws: 60, dailyPicks: 5000, gamesPerPick: 10 };
+export const LIMITS = { dailyWrites: 500, tickets: 300, bodyBytes: 60_000, retryMs: 10 * 60_000, drawNightRetryMs: 2 * 60_000, keepDraws: 60, dailyPicks: 5000, gamesPerPick: 10 };
 /** 적중 현황 집계를 시작한 회차 */
 const FIRST_PICK_ROUND = 1252;
 
@@ -86,7 +86,9 @@ async function loadDraws(env: Env, after: number, completed: number) {
   const incomplete = have < completed || (!!latestCached && !latestCached.prize);
   // 저장본이 방문자 기준보다 최신 구간을 다 덮지 못하면 다시 받습니다.
   const hole = cache.draws.length > 0 && cache.draws[cache.draws.length - 1].round > after + 1;
-  if ((incomplete || hole) && Date.now() - cache.checkedAt > LIMITS.retryMs) {
+  // 추첨 후 3시간 동안 새 회차를 기다릴 때는 2분마다, 그 밖에는 10분마다 확인합니다.
+  const drawNight = have < completed && Date.now() - drawDate(completed).getTime() < 3 * 60 * 60_000;
+  if ((incomplete || hole) && Date.now() - cache.checkedAt > (drawNight ? LIMITS.drawNightRetryMs : LIMITS.retryMs)) {
     const found = await fetchNewDraws(after, completed);
     cache = { draws: mergeDraws(cache.draws, found).slice(0, LIMITS.keepDraws), checkedAt: Date.now() };
     if (dbOk) {
