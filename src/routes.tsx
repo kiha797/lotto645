@@ -16,7 +16,7 @@ export const routes: Route[] = [
   { path: '/history', title: '역대 로또 당첨번호', description: '1회부터 최신 회차까지의 당첨번호·보너스·당첨금을 회차와 번호로 검색하세요.', page: () => <History /> },
   { path: '/stats', title: '로또 번호 통계 분석', description: '번호별 출현 횟수, 미출현, 홀짝, 합계, AC, 번호 몰림 지수 통계.', page: () => <Stats /> },
   { path: '/saved', title: '내 로또 번호 보관함', description: '저장한 번호를 추첨 결과와 자동 비교합니다.', noindex: true, page: () => <Saved /> },
-  { path: '/methods', title: '로또 번호 추천 방식 비교', description: '나눔 최소·랜덤·균형 등 9가지 추천 방식의 실제 생성 규칙과 한계를 공개합니다.', page: () => <Methods /> },
+  { path: '/methods', title: '로또 번호 추천 방식 비교', description: '황금 비율·나눔 최소·랜덤 등 10가지 추천 방식의 실제 생성 규칙과 한계를 공개합니다.', page: () => <Methods /> },
   { path: '/probability', title: '로또 1등 확률 계산기', description: '45C6 조합 공식으로 확률을 계산하고, 여러 게임을 겹치지 않게 할 때의 차이를 확인하세요.', page: () => <Probability /> },
   { path: '/guides', title: '로또 분석 가이드', description: '1등 확률, 홀짝, 합계, 연속번호, AC값, 미출현, 직전 중복의 계산법과 한계를 설명합니다.', page: () => <Guides /> },
   ...guides.map(g => ({ path: `/guides/${g.slug}`, title: g.title, description: g.summary, page: () => <GuidePage slug={g.slug} /> })),

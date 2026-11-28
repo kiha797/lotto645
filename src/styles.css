@@ -150,9 +150,13 @@ input[type='number'], input:not([type]) { width: 100%; min-height: 42px; padding
 .hint { font-size: 14px; color: var(--muted); margin-top: -4px; }
 .hint a, .prose a, .check-result a, .empty a:not(.btn) { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 
+.applied { display: grid; gap: 8px; background: var(--surface-2); border-radius: var(--radius-s); padding: 12px 14px; }
+.applied b { font-size: 13px; }
+.applied ul { display: flex; flex-wrap: wrap; gap: 6px; }
+.applied li { font-size: 13px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 3px 9px; font-variant-numeric: tabular-nums; }
+.applied p { font-size: 13px; color: var(--muted); }
+.applied .btn { min-height: 36px; }
 .filters { display: grid; gap: 14px; border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
-.filters summary { cursor: pointer; font-weight: 650; padding: 4px 0; }
-.filters details > * + * { margin-top: 12px; }
 .filters legend { font-size: 13px; font-weight: 700; margin-bottom: 6px; }
 .filters .chips button { padding: 5px 11px; font-size: 13px; border-radius: 10px; }
 .filters .summary { font-size: 13px; color: var(--muted); }

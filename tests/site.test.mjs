@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 const s = await import('../dist/ssr/server.mjs');
 const draws = JSON.parse(readFileSync(new URL('../data/draws.json', import.meta.url), 'utf8'));
 const popularity = s.numberPopularity(draws);
-const base = { count: 5, include: [], exclude: [], noConsecutive: false, period: 30, popularity };
+const base = { count: 5, include: [], exclude: [], period: 30, popularity };
 
 test('당첨 기록은 1회부터 빠짐없고 형식이 맞다', () => {
   assert.equal(draws.at(-1).round, 1);
@@ -34,10 +34,13 @@ test('겹치지 않는 게임의 5등 이상 확률은 8,145,060개 전수 계�
 });
 
 test('모든 추천 방식이 올바른 번호를 만든다', () => {
-  for (const method of ['smart', 'random', 'balanced', 'hot', 'cold', 'rare', 'spread', 'repeat', 'pattern']) {
-    const rows = s.lotto.generate(draws, { ...base, method });
-    assert.equal(rows.length, 5, method);
-    assert.ok(rows.every(s.lotto.validNumbers), method);
+  for (const method of Object.keys(s.presets.PRESETS)) {
+    const rules = s.presets.toRules(s.presets.presetFor(method));
+    for (const overlap of [undefined, 0]) {
+      const rows = s.lotto.generate(draws, { ...base, method, rules, overlap });
+      assert.equal(rows.length, 5, method);
+      assert.ok(rows.every(s.lotto.validNumbers), method);
+    }
   }
 });
 
@@ -62,6 +65,35 @@ test('10게임 나눔 최소와 포함·제외 조건', () => {
   assert.ok(picked.every(r => r.includes(7) && r.includes(40) && !r.some(n => n <= 3)));
   assert.equal(s.lotto.generate(draws, { ...base, method: 'smart', include: [1, 2, 3], overlap: 0 }).length, 5);
   assert.equal(s.lotto.generate(draws, { ...base, method: 'smart', exclude: Array.from({ length: 10 }, (_, i) => 36 + i), overlap: 0 }).length > 0, true);
+});
+
+test('황금 비율은 지정한 구간만 만든다', () => {
+  const rules = s.presets.toRules(s.presets.presetFor('golden'));
+  const previous = draws[0].numbers;
+  for (let i = 0; i < 100; i++) {
+    for (const r of s.lotto.generate(draws, { ...base, method: 'golden', rules, overlap: 0 })) {
+      const odd = r.filter(n => n % 2).length, low = r.filter(n => n <= 22).length, total = r.reduce((a, b) => a + b);
+      const pairs = r.filter((n, j) => j && n === r[j - 1] + 1).length;
+      const zones = new Set(r.map(n => Math.floor((n - 1) / 10))).size, ends = new Set(r.map(n => n % 10)).size;
+      const primes = r.filter(n => [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43].includes(n)).length;
+      assert.ok(odd >= 2 && odd <= 4 && low >= 2 && low <= 4 && total >= 111 && total <= 170 && pairs <= 1 && zones >= 3 && zones <= 4 && ends >= 4 && primes <= 3, r.join());
+      assert.ok(r.filter(n => previous.includes(n)).length <= 1, r.join());
+    }
+  }
+});
+
+test('저장한 내 기준은 안전하게 읽는다', () => {
+  const golden = s.presets.presetFor('golden');
+  assert.ok(s.presets.sameConditions(s.presets.readConditions(JSON.parse(JSON.stringify(golden))), golden));
+  assert.equal(s.presets.readConditions('x'), null);
+  assert.deepEqual(s.presets.readConditions({ oddCounts: ['a', 3], sumMin: '<b>' }).oddCounts, [3]);
+});
+
+test('애드센스 코드는 광고 영역이 있는 페이지에만 있다', () => {
+  for (const r of s.routes) {
+    const html = readFileSync(new URL(`../dist/client/${r.path === '/' ? 'index' : r.path.slice(1)}.html`, import.meta.url), 'utf8');
+    assert.equal(html.includes('id="labelpos-adsense-loader"'), html.includes('class="ad ad-'), r.path);
+  }
 });
 
 test('몰리는 조합 판정', () => {

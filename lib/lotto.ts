@@ -65,7 +65,7 @@ export function crowdedReasons(ns: number[], past?: Set<string>) {
 
 export type GenerateOptions = {
   method: string; count: number; include: number[]; exclude: number[];
-  noConsecutive: boolean; period: number; rules?: Rules;
+  period: number; rules?: Rules;
   /** 게임끼리 겹쳐도 되는 번호 수(꼭 포함 번호 제외). undefined면 제한 없음. */
   overlap?: number;
   /** 번호별 몰림 지수(1이 평균, 작을수록 덜 고름) */
@@ -84,20 +84,13 @@ export function generate(draws: Draw[], opts: GenerateOptions) {
     return 1;
   };
   const fits = (ns: number[]) => {
-    const m = metrics(ns, draws[0]?.numbers);
-    const balanced = m.odd >= 2 && m.odd <= 4 && m.sum >= 100 && m.sum <= 180;
-    if (opts.method === 'balanced' && !balanced) return false;
-    if (opts.method === 'spread' && m.zones < 4) return false;
-    if (opts.method === 'repeat' && m.repeat !== 1) return false;
-    if (opts.method === 'pattern' && !(balanced && m.ac >= 7 && m.ends >= 5 && m.zones >= 3)) return false;
     if (opts.method === 'smart') {
       // 직접 3개 이상 지정했으면 사용자의 선택을 우선합니다.
       if (opts.include.length < 3 && crowdedReasons(ns, past).length) return false;
       // 번호를 지정하지 않았다면 몰림 지수가 평균 이하인 조합만 씁니다.
       if (opts.popularity && !opts.include.length && !opts.exclude.length && comboIndex(ns, opts.popularity) > 1) return false;
     }
-    if (!matchesRules(ns, draws[0]?.numbers ?? [], opts.rules ?? {})) return false;
-    return !(opts.noConsecutive && pairs(ns) > 0);
+    return matchesRules(ns, draws[0]?.numbers ?? [], opts.rules ?? {});
   };
   const shared = (a: number[], b: number[]) => a.filter(n => b.includes(n) && !opts.include.includes(n)).length;
   const base = ALL.filter(n => !opts.include.includes(n) && !opts.exclude.includes(n));

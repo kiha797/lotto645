@@ -20,15 +20,8 @@ export function AdProvider({ children }: { children: ReactNode }) {
       .then(d => setConfig({ ...d, enabled: d.enabled && location.hostname.endsWith('.labelpos.com') })).catch(() => {});
     return () => window.removeEventListener('lotto-ad-preferences', read);
   }, []);
+  // 애드센스 코드는 화면 상단(scripts/build.mjs)에서 불러오고, 여기서는 광고 자리만 채웁니다.
   const enabled = allowed && config.enabled && !!config.client;
-  useEffect(() => {
-    // 광고 영역이 없는 페이지(보관함·약관 등)에서는 광고 코드를 불러오지 않습니다.
-    if (!enabled || !document.querySelector('.ad') || document.getElementById('lotto-adsense-script')) return;
-    const s = document.createElement('script');
-    s.id = 'lotto-adsense-script'; s.async = true; s.crossOrigin = 'anonymous';
-    s.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${config.client}`;
-    document.head.appendChild(s);
-  }, [enabled, config.client]);
   return <AdContext.Provider value={{ ...config, enabled }}>{children}</AdContext.Provider>;
 }
 

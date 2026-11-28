@@ -38,6 +38,9 @@ const escape = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').repla
 const json = JSON.stringify(data).replace(/</g, '\\u003c');
 const themeScript = "try{var t=localStorage.getItem('lotto-theme');if(t)document.documentElement.dataset.theme=t;else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark'}catch(e){}";
 
+/** stock.labelpos.com 과 같은 애드센스 로더. 광고 영역이 있는 페이지에만 넣고, 방문자가 끈 경우는 건너뜁니다. */
+const adLoader = `<script id="labelpos-adsense-loader">(function(){if(location.hostname!=="${new URL(ORIGIN).hostname}")return;try{if(localStorage.getItem("lotto-ad-consent")==="no")return}catch(e){}if(document.querySelector('script[src*="pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"]'))return;var s=document.createElement("script");s.async=true;s.crossOrigin="anonymous";s.src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADS_PUBLISHER}";document.head.appendChild(s);})();</script>`;
+
 function page(path) {
   const { html, route } = server.render(path, data);
   const title = path === '/' ? route.title : `${route.title} | 로또노트`;
@@ -62,6 +65,7 @@ ${/^ca-pub-\d{16}$/.test(ADS_PUBLISHER) ? `<meta name="google-adsense-account" c
 <link rel="apple-touch-icon" href="/icon-192.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <script>${themeScript}</script>
+${html.includes('class="ad ad-') && /^ca-pub-\d{16}$/.test(ADS_PUBLISHER) ? adLoader : ''}
 ${(entry.css ?? []).map(f => `<link rel="stylesheet" href="/${f}">`).join('\n')}
 <script type="module" src="/${entry.file}"></script>
 </head>
