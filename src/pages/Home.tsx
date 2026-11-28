@@ -14,7 +14,7 @@ import { MyResultBanner, SiteResults } from '../components/results';
 import { Ball, Balls, copyText, NumberGrid, Segmented, Switch, toast } from '../components/ui';
 
 export const METHODS: [string, string, string][] = [
-  ['golden', '황금 비율', '과거에 자주 보인 구간을 상세 조건으로 미리 골라 둡니다. 보기 좋은 모양을 고르는 기준이며 당첨확률은 같습니다.'],
+  ['golden', 'AI황금비율', '과거에 자주 보인 구간을 상세 조건으로 미리 골라 둡니다. 보기 좋은 모양을 고르는 기준이며 당첨확률은 같습니다.'],
   ['smart', '나눔 최소', '많은 사람이 고르는 번호와 모양을 피합니다. 당첨확률은 같고, 당첨됐을 때 나눌 사람이 적도록 고르는 방식입니다.'],
   ['random', '완전 랜덤', '1~45에서 모두 같은 비중으로 고릅니다.'],
   ['balanced', '균형', '홀수 2~4개, 합계 100~180 조건을 선택합니다.'],

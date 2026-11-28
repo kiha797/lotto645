@@ -67,7 +67,7 @@ test('10게임 나눔 최소와 포함·제외 조건', () => {
   assert.equal(s.lotto.generate(draws, { ...base, method: 'smart', exclude: Array.from({ length: 10 }, (_, i) => 36 + i), overlap: 0 }).length > 0, true);
 });
 
-test('황금 비율은 지정한 구간만 만든다', () => {
+test('AI황금비율은 지정한 구간만 만든다', () => {
   const rules = s.presets.toRules(s.presets.presetFor('golden'));
   const previous = draws[0].numbers;
   for (let i = 0; i < 100; i++) {

@@ -106,13 +106,17 @@ await save('_headers', `/*
 
 /** 앱 아이콘(로또 공 모양)을 그림 파일 없이 직접 만듭니다. */
 function icon(size) {
+  // [중심x, 중심y, 반지름, 색] 을 뒤에서부터 겹쳐 그립니다. 가장자리는 1픽셀만큼 부드럽게 처리합니다.
+  const balls = [[.66, .34, .15, [233, 173, 48]], [.68, .67, .12, [77, 148, 218]], [.45, .52, .27, [255, 255, 255]], [.45, .52, .245, [101, 169, 132]], [.45, .52, .09, [255, 255, 255]]];
   const rows = [];
   for (let y = 0; y < size; y++) {
     const row = Buffer.alloc(size * 3 + 1);
     for (let x = 0; x < size; x++) {
-      const d = Math.hypot(x - size / 2 + .5, y - size / 2 + .5) / size;
-      const d2 = Math.hypot(x - size / 2 + .5, y - size * .5 + .5) / size;
-      const color = d2 < .13 ? [251, 196, 0] : d < .31 ? [255, 255, 255] : [18, 128, 92];
+      let color = [242, 248, 245];
+      for (const [cx, cy, r, ball] of balls) {
+        const cover = Math.min(1, Math.max(0, r * size - Math.hypot(x + .5 - cx * size, y + .5 - cy * size) + .5));
+        if (cover) color = color.map((c, i) => Math.round(c + (ball[i] - c) * cover));
+      }
       row.set(color, x * 3 + 1);
     }
     rows.push(row);

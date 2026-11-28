@@ -25,7 +25,7 @@ function toggleTheme() {
 export function Header({ path }: { path: string }) {
   const { tickets } = useBox();
   return <header className="topbar"><div className="wrap">
-    <a className="brand" href="/"><span aria-hidden="true">6</span>로또노트</a>
+    <a className="brand" href="/"><span className="mark" aria-hidden="true"><i /><i /><b>6</b></span><span>로또<em>노트</em></span></a>
     <nav aria-label="주 메뉴">
       {nav.slice(0, 4).map(n => <a key={n.href} href={n.href} aria-current={active(path, n.href) ? 'page' : undefined}>{n.label}</a>)}
       {more.map(([href, label]) => <a key={href} href={href} aria-current={active(path, href) ? 'page' : undefined}>{label}</a>)}

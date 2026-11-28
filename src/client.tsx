@@ -1,5 +1,6 @@
 import { hydrateRoot } from 'react-dom/client';
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
+import '@fontsource/jua/index.css';
 import './styles.css';
 import { App } from './App';
 
