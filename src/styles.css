@@ -112,11 +112,12 @@ input[type='number'], input:not([type]) { width: 100%; min-height: 42px; padding
 .ball { display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; font-size: 15px; font-weight: 750; font-variant-numeric: tabular-nums; flex: none; }
 .ball.sm { width: 30px; height: 30px; font-size: 13px; }
 .ball.lg { width: clamp(34px, 9.4vw, 50px); height: clamp(34px, 9.4vw, 50px); font-size: clamp(14px, 3.8vw, 19px); }
-.y { background: #fbc400; color: #3d2f00; }
-.b { background: #3a8ee6; color: #fff; }
-.r { background: #ef5f5f; color: #fff; }
-.k { background: #8a919c; color: #fff; }
-.g { background: #57b65a; color: #fff; }
+/* 번호 색: 처음 사이트에서 쓰던 색 */
+.y { background: #e9ad30; color: #fff; }
+.b { background: #4d94da; color: #fff; }
+.r { background: #e57870; color: #fff; }
+.k { background: #8a929f; color: #fff; }
+.g { background: #65a984; color: #fff; }
 .ball.dim { background: var(--surface-2); color: var(--muted); }
 .plus { font-style: normal; color: var(--muted); font-weight: 600; }
 .ball.pop { animation: pop .42s cubic-bezier(.2, 1.4, .4, 1) backwards; }
@@ -165,9 +166,9 @@ input[type='number'], input:not([type]) { width: 100%; min-height: 42px; padding
 .numgrid { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px; max-width: 520px; width: 100%; margin-inline: auto; }
 .numgrid button { aspect-ratio: 1; border: 0; border-radius: 50%; background: var(--surface-2); font-weight: 650; font-size: 14px; padding: 0; }
 .numgrid button.on { font-weight: 800; box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text); }
-.numgrid button.on.y { background: #fbc400; color: #3d2f00; } .numgrid button.on.b { background: #3a8ee6; color: #fff; }
-.numgrid button.on.r { background: #ef5f5f; color: #fff; } .numgrid button.on.k { background: #8a919c; color: #fff; }
-.numgrid button.on.g { background: #57b65a; color: #fff; }
+.numgrid button.on.y { background: #e9ad30; color: #fff; } .numgrid button.on.b { background: #4d94da; color: #fff; }
+.numgrid button.on.r { background: #e57870; color: #fff; } .numgrid button.on.k { background: #8a929f; color: #fff; }
+.numgrid button.on.g { background: #65a984; color: #fff; }
 .numgrid button.off { background: transparent; border: 1px dashed var(--danger); color: var(--danger); text-decoration: line-through; }
 
 .results { display: grid; }
@@ -381,7 +382,7 @@ body::before { content: ''; position: fixed; inset: -20vmax; z-index: -1; pointe
   animation: drift 26s ease-in-out infinite alternate; }
 @keyframes drift { to { transform: translate3d(5vmax, 3vmax, 0) scale(1.08); } }
 
-.ball:not(.dim) { background-image: radial-gradient(circle at 32% 26%, rgb(255 255 255 / .55), transparent 46%); box-shadow: inset 0 -3px 6px rgb(0 0 0 / .16), 0 2px 5px rgb(0 0 0 / .14); }
+.ball:not(.dim) { box-shadow: inset 0 -2px 0 rgb(0 0 0 / .05); }
 .ball.rolling { animation: shake .12s linear infinite; }
 @keyframes shake { 25% { transform: translateY(-3px) rotate(-7deg); } 75% { transform: translateY(2px) rotate(7deg); } }
 
