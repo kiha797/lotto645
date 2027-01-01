@@ -49,6 +49,7 @@ function page(path) {
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<meta name="naver-site-verification" content="417e333eb00ce62611e22d4277ddfade825bb30b">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${escape(title)}</title>
 <meta name="description" content="${escape(route.description)}">
